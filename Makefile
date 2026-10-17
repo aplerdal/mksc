@@ -16,6 +16,7 @@ AS 			    := $(BIN_DIR)/./$(PREFIX)as
 NM				:= $(BIN_DIR)/./$(PREFIX)nm
 SHA1			:= $(shell { command -v sha1sum || command -v shasum; } 2>/dev/null) -c
 FIX				:= tools/gbafix/./gbafix
+GFX				:= tools/gbagfx/./gbagfx
 SHELL			:= /bin/bash -o pipefail
 OLD_AGBCC		:= tools/agbcc/bin/./old_agbcc
 AGBCC			:= tools/agbcc/bin/./agbcc -fprologue-bugfix
@@ -40,12 +41,14 @@ SOUND_SUBDIR = sound
 DATA_SRC_SUBDIR = src/data
 # DATA_ASM_SUBDIR = data
 DATA_SUBDIR = data
+GFX_SUBDIR = gfx
 
 C_BUILDDIR = $(OBJ_DIR)/$(C_SUBDIR)
 ASM_BUILDDIR = $(OBJ_DIR)/$(ASM_SUBDIR)
 SOUND_BUILDDIR = $(OBJ_DIR)/$(SOUND_SUBDIR)
 # DATA_ASM_BUILDDIR = $(OBJ_DIR)/$(DATA_ASM_SUBDIR)
 DATA_BUILDDIR = $(OBJ_DIR)/$(DATA_SUBDIR)
+GFX_BUILDDIR = $(OBJ_DIR)/$(GFX_SUBDIR)
 
 C_SRCS := $(wildcard $(C_SUBDIR)/*.c $(C_SUBDIR)/*/*.c $(C_SUBDIR)/*/*/*.c)
 C_OBJS := $(patsubst $(C_SUBDIR)/%.c,$(C_BUILDDIR)/%.o,$(C_SRCS))

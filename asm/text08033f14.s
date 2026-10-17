@@ -17198,8 +17198,8 @@ _0803C4B4: .4byte 0x0000FFFE
 _0803C4B8: .4byte 0x03002E20
 _0803C4BC: .4byte 0x0000017D
 
-	thumb_func_start sub_803C4C0
-sub_803C4C0: @ 0x0803C4C0
+	thumb_func_start driver_Update
+driver_Update: @ 0x0803C4C0
 	push {r4, r5, r6, r7, lr}
 	mov r7, sl
 	mov r6, sb
@@ -45108,7 +45108,7 @@ _080499B6:
 	adds r0, r4, #0
 	adds r1, r5, #0
 	adds r2, r7, #0
-	bl sub_803C4C0
+	bl driver_Update
 	b _080499F4
 	.align 2, 0
 _080499D8: .4byte 0x000007DA
