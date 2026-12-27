@@ -92,6 +92,8 @@ SECTIONS
         asm/text08031468.o(.text);
         src/track.o(.text);
         asm/text08033f14.o(.text);
+        src/driver.o(.text);
+        asm/text0803C84C.o(.text);
         asm/play.o(.text);
         asm/text08051f84.o(.text);
         asm/m4a_1.o(.text);
