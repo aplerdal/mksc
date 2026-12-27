@@ -7,13 +7,7 @@
 #define RACE_CUR_RACE_STATE_UNKNOWN_GP_MODE 0x100
 #define RACE_CUR_RACE_STATE_UNKNOWN_MG_MODE 0x800
 
-typedef struct
-{
-    Actor actor;
-    u32 field_44;
-    u32 field_48;
-    //...
-} Driver;
+struct Driver;
 
 typedef struct
 {
@@ -25,14 +19,21 @@ typedef struct
     TrackDef* trackDef;
     u8 gapwtf[0x164];
     FrameHeap frameHeap;
-    u8 gap6EC[0xEE];
+    u8 gap6EC[0xE8];
+    u8 field7D4;
+    u8 gap7D5[5];
     u16 curRaceStateUnknown;
-    u8 gap7DC;
+    u8 raceCC;
     u8 headerTableIdx;
-    u8 gap7DE[0x1A];
-    Driver* drivers[8];
-    Driver* playerDriver;
-    //...
+    u8 gap7DE[8];
+    u16 field7E6;
+    u8 gap7E8[0x10];
+    struct Driver* drivers[8];
+    struct Driver* playerDriver;
+    u8 gap81C[0x3C8];
+    u32 fieldBE4;
+    u8 gapBE8[6];
+    u16 fieldBEE;
 } RaceState;
 
 typedef bool32 (*SceneMain_fn)(void);
