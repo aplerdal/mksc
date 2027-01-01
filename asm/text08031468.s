@@ -1123,7 +1123,7 @@ _08031E4A:
 	pop {r0}
 	bx r0
 	.align 2, 0
-_08031EB8: .4byte 0x03002E20
+_08031EB8: .4byte gSceneState
 _08031EBC: .4byte 0x00000514
 _08031EC0: .4byte 0x030021B0
 _08031EC4: .4byte 0x0000057C
@@ -1269,7 +1269,7 @@ loadtrack_8031F9C: @ 0x08031F9C
 	beq _08031FEE
 	b _0803220A
 	.align 2, 0
-_08031FD4: .4byte 0x03002E20
+_08031FD4: .4byte gSceneState
 _08031FD8: .4byte 0x000007FE
 _08031FDC:
 	movs r0, #0x80
@@ -1925,7 +1925,7 @@ _08032498:
 	.align 2, 0
 _080324A0: .4byte 0x02025400
 _080324A4: .4byte 0x00000574
-_080324A8: .4byte 0x03002E20
+_080324A8: .4byte gSceneState
 _080324AC: .4byte 0x7F7F7F7F
 _080324B0: .4byte 0x01001000
 
@@ -2261,7 +2261,7 @@ _08032750: .4byte courseData_bin+0xCC
 _08032754: .4byte courseData_bin+0x94
 _08032758: .4byte courseData_bin+0x8C
 _0803275C: .4byte courseData_bin+0x98
-_08032760: .4byte 0x03002E20
+_08032760: .4byte gSceneState
 _08032764: .4byte 0x7F7F7F7F
 _08032768: .4byte 0x02037900
 _0803276C: .4byte 0x01000400
@@ -2851,7 +2851,7 @@ sub_8032B50: @ 0x08032B50
 	bx r1
 	.align 2, 0
 _08032B88: .4byte 0x00000574
-_08032B8C: .4byte 0x03002E20
+_08032B8C: .4byte gSceneState
 _08032B90: .4byte 0x00000C88
 
 	thumb_func_start sub_8032B94
@@ -3109,7 +3109,7 @@ sub_8032D0C: @ 0x08032D0C
 	movs r0, #2
 	b _08032D42
 	.align 2, 0
-_08032D34: .4byte 0x03002E20
+_08032D34: .4byte gSceneState
 _08032D38: .4byte 0x00000801
 _08032D3C: .4byte 0x00000574
 _08032D40:

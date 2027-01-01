@@ -109,7 +109,7 @@ _08030268:
 	pop {r1}
 	bx r1
 	.align 2, 0
-_08030270: .4byte 0x03002E20
+_08030270: .4byte gSceneState
 _08030274: .4byte sub_80301A8
 
 	thumb_func_start sub_8030278
@@ -145,4 +145,4 @@ sub_8030290: @ 0x08030290
 	pop {r0}
 	bx r0
 	.align 2, 0
-_080302A4: .4byte 0x03002E20
+_080302A4: .4byte gSceneState

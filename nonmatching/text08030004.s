@@ -167,7 +167,7 @@ _08030100:
     bl m4aSongNumStart
     b _080300C0
     .align 2, 0
-_08030120: .4byte 0x03002E20
+_08030120: .4byte gSceneState
 _08030124: .4byte 0x00000838
 _08030128:
     ldrh r0, [r5, #0x04]

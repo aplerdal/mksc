@@ -50,7 +50,7 @@ _080516D2:
 	ldr r1, _080516F4 @ =0x000007FC
 	adds r0, r4, r1
 	b _08051710
-_080516E0: .4byte 0x03002E20
+_080516E0: .4byte gSceneState
 _080516E4: .4byte 0x03004F50
 _080516E8: .4byte 0x00010001
 _080516EC: .4byte 0x000007FB
@@ -238,7 +238,7 @@ _0805185E:
 	bl sio2_stop
 	b _0805189E
 	.align 2, 0
-_0805187C: .4byte 0x03002E20
+_0805187C: .4byte gSceneState
 _08051880: .4byte 0x03004F50
 _08051884: .4byte 0x03002E44
 _08051888: .4byte 0x00000C88
@@ -298,7 +298,7 @@ _0805189E:
 	b _08051932
 _08051900: .4byte 0x03004F50
 _08051904: .4byte sub_8051F84
-_08051908: .4byte 0x03002E20
+_08051908: .4byte gSceneState
 _0805190C: .4byte 0x00010001
 _08051910: .4byte 0x00010004
 _08051914: .4byte 0x03002E44
@@ -839,7 +839,7 @@ _08051D50:
 	beq _08051DB0
 	b _08051DAA
 _08051D68: .4byte 0x03002E44
-_08051D6C: .4byte 0x03002E20
+_08051D6C: .4byte gSceneState
 _08051D70: .4byte 0x03005C50
 _08051D74: .4byte 0x000007DA
 _08051D78: .4byte gSinTable
@@ -1007,7 +1007,7 @@ _08051ED2:
 	.align 2, 0
 _08051EF0: .4byte title_main
 _08051EF4: .4byte sub_80149AC
-_08051EF8: .4byte 0x03002E20
+_08051EF8: .4byte gSceneState
 _08051EFC:
 	ldr r0, _08051F70 @ =0x03002E20
 	str r4, [r0, #0x00]
@@ -1064,7 +1064,7 @@ _08051F30:
 	pop {r1}
 	bx r1
 	.align 2, 0
-_08051F70: .4byte 0x03002E20
+_08051F70: .4byte gSceneState
 _08051F74: .4byte 0x0000000B
 _08051F78: .4byte gMPlayTable
 _08051F7C: .4byte gSongTable

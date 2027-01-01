@@ -107,7 +107,7 @@ sub_802F638: @ 0x0802F638
 	pop {r0}
 	bx r0
 	.align 2, 0
-_0802F670: .4byte 0x03002E20
+_0802F670: .4byte gSceneState
 
 	thumb_func_start sub_802F674
 sub_802F674: @ 0x0802F674
