@@ -27,13 +27,16 @@ typedef struct
     u8 headerTableIdx;
     u8 gap7DE[8];
     u16 field7E6;
-    u8 gap7E8[0x10];
+    u8 gap7E8[12];
     struct Driver* drivers[8];
     struct Driver* playerDriver;
-    u8 gap81C[0x3C8];
+    u8 gap818[0x3CC];
     u32 fieldBE4;
     u8 gapBE8[6];
     u16 fieldBEE;
+    u8 gapBF0[0x8C];
+    u16 fieldC7C;
+    u16 fieldC7E;
 } RaceState;
 
 typedef bool32 (*SceneMain_fn)(void);

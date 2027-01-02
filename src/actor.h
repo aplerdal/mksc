@@ -18,7 +18,7 @@ typedef struct Actor
     ActorCollide collideFunc;
     Vec2s16 drawPos;
     Vec2s16 positionS16;
-    u16 drawScale;
+    s16 drawScale;
     u16 field_26;
     int field_28;
     int field_2C;

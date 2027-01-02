@@ -15,9 +15,8 @@ extern s32 sub_8032AD0(RaceState *raceState, u8 checkpos, s32 arg2);
 extern s32 sub_8032B10(RaceState *raceState, u8 checkpos, s32 arg2);
 extern s32 sub_8032B50(RaceState *raceState, u8 checkpos);
 extern s32 sub_8032BC8(u8 headerTableIdx);
-
-
 extern s32 sub_8032C50(RaceState *raceState, s32 x, s32 y, s32 arg3);
+extern s32 sub_8032CD0(RaceState *raceState);
 extern void sub_80378FC(Driver *driver);
 extern void sub_8037A2C(Driver *driver);
 extern void sub_8037B30(Driver *driver);
@@ -32,6 +31,7 @@ extern void sub_803D00C(Driver *driver);
 extern void sub_803D214(Driver *driver, s32);
 extern void sub_803D480(Driver *driver);
 extern void sub_803D4E4(Driver *driver, s32);
+extern s32 sub_803DC64(Driver *driver, RaceState *raceState, s32 arg2);
 extern u8 sub_803DCA4(Driver *driver, RaceState *raceState);
 extern void sub_803DCF0(Driver *driver, RaceState *raceState);
 extern void sub_803DD58(Actor *a, Actor *b);
@@ -45,9 +45,21 @@ extern void sub_804F098(void);
 extern void sub_80523DC(s32);
 extern void sub_805BA58(Driver *driver);
 extern void sub_805BD34(s16 x, s16 y, s16 scale);
-
-extern s32 sub_8032CD0(RaceState *raceState);
-extern s32 sub_803DC64(Driver *driver, RaceState *raceState, s32 arg2);
+extern u8 sub_8032C2C(RaceState *raceState);
+extern void sub_8039828(Driver *driver);
+extern s32 sub_8039894(Driver *driver);
+extern void sub_8039904(Driver *driver, u16 arg1);
+extern void sub_80399A4(Driver *driver, RaceState *raceState);
+extern void sub_803A9AC(Driver *driver);
+extern void sub_803AD6C(Driver *driver);
+extern void sub_803AE18(Driver *driver);
+extern void sub_803B98C(Driver *driver, RaceState *raceState);
+extern void sub_8040A44(Driver *driver);
+extern void sub_8040C3C(Driver *driver);
+extern void sub_80433AC(Driver *driver, RaceState *raceState);
+extern u16 sub_804CD28(RaceState *raceState, Driver *driver);
+extern void sub_805B680(s16 x, s16 y, s16 z, s32 arg3);
+extern void sub_805BDC4(s16 x, s16 y, s16 scale);
 
 extern const s32 _080EBF58[8];
 extern const s16 _080EBF78[8][16];
@@ -67,16 +79,852 @@ extern const s16 _080EC788[4];
 extern const u8  _080EC790[];
 extern const s16 _080EC7B0[8];
 extern const s16 _080EC7C0[];
+extern const u16 _080ECBA8[8];
 extern const u16 _080ECC48[8][2];
+extern const u16 _080ECC08[8][2][2];
 
 extern u16 unk_03002C60[];
+s16 sub_803BC84(Driver *driver, RaceState *raceState);
 
+static inline bool32 driver_isSongPlaying(u16 songId)
+{
+    bool32 isPlaying = 0;
+    const struct MusicPlayer *mplayTable = gMPlayTable;
+    const struct Song *songTable = gSongTable;
+    const struct Song *song = &songTable[songId];
+    struct MusicPlayerInfo *info = mplayTable[song->ms].info;
+    
+    if ((info->status & 0xFFFF) != 0 && info->songHeader == song->header)
+    isPlaying = 1;
+
+    return isPlaying;
+}
+
+static inline struct MusicPlayerInfo *driver_getPlayer(u16 songId)
+{
+    const struct MusicPlayer *mplayTable = gMPlayTable;
+    struct Song *songTable = (struct Song *)gSongTable;
+
+    return mplayTable[songTable[songId].ms].info;
+}
 struct UnkFieldD8
 {
     u16 unk0:2;
     u16 unk2:11;
     u16 unk13:3;
 };
+
+static inline void driver_playSong(u16 songNum, u16 volume)
+{
+    if (volume != 0)
+    {
+        m4aSongNumStart(songNum);
+        m4aMPlayImmInit(driver_getPlayer(songNum));
+        m4aMPlayVolumeControl(driver_getPlayer(songNum), 1, volume);
+    }
+}
+
+static inline void driver_splash(Driver* driver, RaceState* raceState)
+{
+    if (driver == raceState->playerDriver)
+    {
+        s16 scale = driver->actor.drawScale;
+        sub_805BDC4(driver->actor.positionS16.x, driver->actor.positionS16.y, (s16)(scale - 1));
+    }
+}
+
+static inline void driver_call803B98C(Driver* driver)
+{
+    SceneState* scene = &gSceneState;
+    sub_803B98C(driver, &scene->raceState);
+}
+
+void sub_8039B38(Driver* driver)
+{
+    SceneState* sceneState = &gSceneState;
+    RaceState* raceState = &sceneState->raceState;
+    RaceState* raceStateTemp = raceState;
+
+    switch (driver->driverState)
+    {
+    case DRIVER_STATE_NORMAL:
+        if ((driver->inputFlags & INPUT_FLG_ACCEL) && (driver->inputFlags & (INPUT_FLG_RIGHT | INPUT_FLG_LEFT)) &&
+            (driver->inputFlags & INPUT_FLG_HOP))
+        {
+            driver->miniturboTimer++;
+        }
+        else
+        {
+            driver->miniturboTimer = 0;
+        }
+
+        if (driver->statusFlag & DRIVER_STATUS_PLAYER)
+        {
+            if (driver->statusFlag & DRIVER_STATUS_UNKNOWN)
+            {
+                sub_803AE18(driver);
+            }
+            else
+            {
+                sub_803AD6C(driver);
+            }
+        }
+        sub_803A9AC(driver);
+
+        if (driver->currentTileBehavior < 0x40)
+        {
+            if (driver->currentTileBehavior >= 0x20)
+            {
+                driver->kartFlags &= KART_FLAG_HANDICAP;
+                if (((driver->currentTileBehavior & 0xF) != 2 || driver->rotationState != 0xD) &&
+                    (driver->currentTileBehavior & 0xF) != 0xA)
+                {
+                    driver->rotationState = ROT_STATE_RECOVER;
+                }
+
+                switch (driver->currentTileBehavior & 0xF)
+                {
+                case 8:
+                    if (driver->statusFlag & DRIVER_STATUS_UNKNOWN)
+                    {
+                        sub_8039AA4(driver);
+                        break;
+                    }
+                    /* fallthrough */
+                case 0: {
+                    s32 vol;
+                    s32 idx;
+                    u16 songNum;
+                    Driver* player = raceState->playerDriver;
+                    if (!(player->statusFlag & DRIVER_STATUS_FINISHED))
+                    {
+                        if (player != driver)
+                        {
+                            vol = sub_804CD28(raceState, driver);
+                            if (vol <= 0x3F)
+                            {
+                                vol = 0x40;
+                            }
+                            idx = 1;
+                        }
+                        else
+                        {
+                            vol = 0x100;
+                            idx = 0;
+                        }
+                        songNum = _080ECC08[driver->character & 7][idx][(driver->field14_0x58 & 0x10) ? 0 : 1];
+                        driver_playSong(songNum, vol);
+                    }
+                    driver->velocity = 0;
+                    driver->acceleration = 0;
+                    driver->steerDir = 0;
+                    driver->rotationState = ROT_STATE_NORMAL;
+                    driver->driftAngle = 0;
+                    driver->renderDriftAngle = 0;
+                    driver->miniturboTimer = 0x3C;
+                    driver->actor.posZ = 0x100;
+                    driver->actor.flags &= ~2;
+                    driver->activeState = 2;
+                    driver->driverState = DRIVER_STATE_FALLOFF;
+                    driver->statusFlag |= DRIVER_STATUS_WALLHIT;
+                    driver->field23_0x68 = 0;
+                    driver->field14_0x58 |= 0x10;
+                }
+                break;
+
+                case 2:
+                    if (driver->velocity >= 0x02000000)
+                    {
+                        driver->velocity -= (driver->velocity > 0x04000000) ? 0x02C00000 : 0x00A00000;
+
+                        driver->kartFlags |= 0x10;
+                        sub_8039904(driver, 0x800);
+                        driver->activeState = 1;
+                        driver->driverState = DRIVER_STATE_BOUNCE;
+                        driver->statusFlag |= DRIVER_STATUS_WALLHIT;
+
+                        if (driver == raceState->playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                        {
+                            if (raceState->fieldC7C != 0)
+                            {
+                                MPlayStart(driver_getPlayer(raceState->fieldC7C), gSongTable[1].header);
+                                raceState->fieldC7C = 0;
+                                raceState->fieldC7E = 0;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        driver->kartFlags &= (KART_FLAG_HANDICAP | KART_FLAG_2);
+                        driver->actor.posZ = 0;
+                        driver->velocityZ = 0;
+                        driver->velocity = 0;
+                        driver->acceleration = 0;
+                        driver->steerDir = 0;
+                        driver->rotationState = ROT_STATE_NORMAL;
+                        driver->driftAngle = 0;
+                        driver->renderDriftAngle = 0;
+                        driver->miniturboTimer = 0x90;
+
+                        driver_splash(driver, raceState);
+
+                        if (sub_8032C2C(raceStateTemp) == 8)
+                        {
+                            sub_803D214(driver, 0xB);
+                        }
+                        else
+                        {
+                            sub_803D214(driver, 0xD);
+                        }
+
+                        driver->activeState = 4;
+                        driver->driverState = DRIVER_STATE_DROWNING;
+                        driver->statusFlag |= DRIVER_STATUS_WALLHIT;
+                        {
+                            Driver* player = raceState->playerDriver;
+                            driver->traction = 0;
+                            driver->field53_0x94 = 0;
+                            if (driver == player && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                            {
+                                m4aMPlayStop(driver_getPlayer(_080ECBA8[0]));
+                                m4aSongNumStart(0x8A);
+                                m4aSongNumStart(0xA1);
+                                driver->field121_0x19a &= ~3;
+                                driver->field121_0x19a |= 0x20;
+                            }
+                        }
+                        driver->field121_0x19a &= ~0x10;
+                        driver->rotationState = ROT_STATE_RECOVER;
+                    }
+                    break;
+
+                case 4:
+                    driver_splash(driver, raceState);
+                    sub_80399A4(driver, raceState);
+                    if (driver == raceState->playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                    {
+                        m4aSongNumStart(0x8B);
+                    }
+                    driver->field32_0x74 |= 0x2000;
+                    sub_803D214(driver, 3);
+                    break;
+
+                case 6:
+                    sub_8039828(driver);
+                    driver->velocity = 0;
+                    driver->acceleration = 0;
+                    driver->steerDir = 0;
+                    driver->rotationState = ROT_STATE_NORMAL;
+                    driver->driftAngle = 0;
+                    driver->renderDriftAngle = 0;
+                    driver->field62_0xa4 |= 0x20;
+                    driver->activeState = 5;
+                    driver->driverState = DRIVER_STATE_OOB;
+                    driver->statusFlag |= DRIVER_STATUS_WALLHIT;
+                    {
+                        Driver* player = raceState->playerDriver;
+                        driver->traction = 0;
+                        driver->field53_0x94 = 0;
+                        if (driver == player && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                        {
+                            m4aMPlayStop(driver_getPlayer(_080ECBA8[0]));
+                            m4aMPlayStop(driver_getPlayer(0xA1));
+                            driver->field121_0x19a &= ~3;
+                            driver->field121_0x19a &= ~0x20;
+                        }
+                    }
+                    driver->field23_0x68 = 0;
+                    driver->field14_0x58 |= 0x10;
+                    break;
+
+                case 10:
+                    if (!(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                    {
+                        sub_8040A44(driver);
+                    }
+                    break;
+                }
+            }
+            else
+            {
+                switch (driver->currentTileBehavior & 0xF)
+                {
+                case 0:
+                    if (driver == raceState->playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                    {
+                        if (raceState->fieldC7C != 0)
+                        {
+                            MPlayStart(driver_getPlayer(raceState->fieldC7C), gSongTable[1].header);
+                            raceState->fieldC7C = 0;
+                            raceState->fieldC7E = 0;
+                        }
+                        if (driver->activeState == 8)
+                        {
+                            m4aSongNumStart(0x9E);
+                        }
+                        else
+                        {
+                            m4aSongNumStart(0x9D);
+                        }
+                        driver->field121_0x19a &= ~0x10;
+                    }
+
+                    if (driver->velocity >= 0 && driver->velocity < 0x02E00000)
+                    {
+                        driver->velocity = 0x02E00000;
+                    }
+                    else if (driver->velocity < 0 && driver->velocity > -0x02E00000)
+                    {
+                        driver->velocity = -0x02E00000;
+                    }
+
+                    if (sub_8032C2C(raceStateTemp) == 0xC)
+                    {
+                        s32 maxVel = 0x03A00000;
+                        if (driver->velocity > maxVel)
+                        {
+                            driver->velocity = maxVel;
+                        }
+                    }
+                    else if (driver->statusFlag & DRIVER_STATUS_FINISHED)
+                    {
+                        if (driver->velocity < 0x05800000)
+                        {
+                            driver->velocity = 0x05800000;
+                        }
+                    }
+
+                    sub_8039904(driver, 0xE00);
+                    driver->actor.posZ = 0x28000;
+                    driver->activeState = 1;
+                    driver->driverState = DRIVER_STATE_BOUNCE;
+                    driver->statusFlag |= DRIVER_STATUS_WALLHIT;
+                    break;
+
+                case 2:
+                    if (driver->velocity >= 0x01800000)
+                    {
+                        if (driver == raceState->playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                        {
+                            if (raceState->fieldC7C != 0)
+                            {
+                                MPlayStart(driver_getPlayer(raceState->fieldC7C), gSongTable[1].header);
+                                raceState->fieldC7C = 0;
+                                raceState->fieldC7E = 0;
+                            }
+                            m4aSongNumStart(0x9B);
+                            driver->field121_0x19a &= ~0x10;
+                        }
+                        sub_8039904(driver, 0xD00);
+                        driver->activeState = 1;
+                        driver->driverState = DRIVER_STATE_BOUNCE;
+                        driver->statusFlag |= DRIVER_STATUS_WALLHIT;
+                    }
+                    break;
+
+                case 6:
+                    if (_080EC280[driver->rotationState] == 0)
+                    {
+                        driver->boostTimer = 0x22;
+                        if (raceState->playerDriver == driver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                        {
+                            m4aSongNumStart(_080ECC48[driver->character & 7][(driver->field14_0x58 & 0x10) ? 0 : 1]);
+                            m4aSongNumStart(0x7D);
+                        }
+                        driver->kartFlags |= KART_FLAG_BOOSTPADING;
+                        driver->activeState = 8;
+                        driver->rotationState = ROT_STATE_RECOVER;
+                        if (driver->kartFlags & KART_FLAG_SKIDDING)
+                        {
+                            driver->kartFlags &= ~(KART_FLAG_SKIDDING | KART_FLAG_LEAN2);
+                            if (driver == gSceneState.raceState.playerDriver &&
+                                !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                            {
+                                m4aSongNumStop(0xA3);
+                            }
+                        }
+                    }
+                    break;
+
+                case 8: {
+                    u16 flag = driver->kartFlags & KART_FLAG_2;
+                    if (flag == 0 && driver->velocity >= 0x03000000)
+                    {
+                        driver->rotationState = (driver->renderDriftAngle < 0) ? 7 : 8;
+                        driver->driftAngle = 0;
+                        driver->steerDir = 0;
+                        if (driver->field73_0xb8 == 0)
+                        {
+                            driver->field73_0xb8 = 0x3C;
+                        }
+                    }
+                    driver->kartFlags &= ~(KART_FLAG_800 | KART_FLAG_REQ_SPINOUT);
+                }
+                break;
+
+                case 12:
+                    if (driver->statusFlag & DRIVER_STATUS_UNKNOWN)
+                    {
+                        if (driver->velocity < 0x01000000)
+                        {
+                            driver->velocity = 0x01000000;
+                        }
+                        driver->velocityZ = 0x100;
+                        driver->driverState = DRIVER_STATE_BOUNCE;
+                        driver->kartFlags |= KART_FLAG_AIRBORNE;
+                        driver->statusFlag |= DRIVER_STATUS_WALLHIT;
+                    }
+                    else
+                    {
+                        u16 flag = driver->kartFlags & KART_FLAG_2;
+                        if (flag == 0 && driver->velocity >= 0x03000000)
+                        {
+                            driver->rotationState = (driver->renderDriftAngle < 0) ? 7 : 8;
+                            driver->driftAngle = 0;
+                            driver->steerDir = 0;
+                            if (driver->field73_0xb8 == 0)
+                            {
+                                driver->field73_0xb8 = 0x3C;
+                            }
+                        }
+                        driver->kartFlags &= ~(KART_FLAG_800 | KART_FLAG_REQ_SPINOUT);
+                    }
+                    break;
+
+                case 14:
+                    if (driver->velocity >= 0x01000000)
+                    {
+                        driver->velocityZ = 0x80;
+                        driver->actor.posZ = 0x100;
+                        if (driver == raceState->playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                        {
+                            if (raceState->fieldC7C != 0)
+                            {
+                                MPlayStart(driver_getPlayer(raceState->fieldC7C), gSongTable[1].header);
+                                raceState->fieldC7C = 0;
+                                raceState->fieldC7E = 0;
+                            }
+                            driver->field121_0x19a &= ~0x10;
+                        }
+                        driver->driverState = DRIVER_STATE_BOUNCE;
+                        driver->kartFlags |= KART_FLAG_AIRBORNE;
+                        driver->statusFlag |= DRIVER_STATUS_WALLHIT;
+                    }
+                    break;
+
+                case 10: {
+                    s32 x;
+                    s32 y;
+                    s32 coins;
+                    if (!(driver->statusFlag & DRIVER_STATUS_UNKNOWN))
+                    {
+                        x = driver->actor.posX / 0x10000;
+                        y = driver->actor.posY / 0x10000;
+                        if (!(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                        {
+                            coins = driver->coinCount;
+                            coins++;
+                            if (coins <= 99)
+                            {
+                                sub_8032798(raceStateTemp, x, y, 0xC1);
+                                if (driver == raceState->playerDriver)
+                                {
+                                    s16 x = driver->actor.positionS16.x;
+                                    s16 y = driver->actor.positionS16.y;
+                                    s16 scale = driver->actor.drawScale;
+                                    sub_805B680((s16)(x - ((gSceneState.field10 & 7) - 4)), y, scale + 1, 0);
+                                }
+                            }
+                            else
+                            {
+                                coins = 99;
+                            }
+                            driver->coinCount = coins;
+                        }
+                    }
+                }
+                break;
+                }
+            }
+        }
+        else if ((s8)driver->currentTileBehavior >= 0)
+        {
+            driver->field44_0x86 = (driver->currentTileBehavior >> 1) & 0xF;
+        }
+        break;
+
+    case DRIVER_STATE_BOUNCE: {
+        s32 z;
+        driver->velocityZ -= 0x1A;
+        z = (driver->actor.posZ >> 8) + driver->velocityZ;
+        if (z > 0)
+        {
+            driver->actor.posZ = z << 8;
+        }
+        else
+        {
+            driver->actor.posZ = 0;
+            driver->velocityZ = 0;
+            driver->kartFlags &= ~KART_FLAG_AIRBORNE;
+            if (!(driver->currentTileBehavior & 0x20) && driver == raceState->playerDriver &&
+                !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+            {
+                if ((driver_getPlayer(0x9F)->status & 0xFFFF) == 0)
+                {
+                    m4aSongNumStart(0x9F);
+                }
+            }
+            driver->driverState = DRIVER_STATE_NORMAL;
+            if (driver->activeState != 8)
+            {
+                driver->activeState = 0;
+            }
+            sub_803D214(driver, 1);
+        }
+    }
+    break;
+
+    case DRIVER_STATE_FALLOFF:
+        if (driver->miniturboTimer != 0)
+        {
+            driver->miniturboTimer--;
+        }
+        else
+        {
+            driver->actor.posZ = 0x300000;
+            driver->actor.flags |= 2;
+            driver->driverState = DRIVER_STATE_6;
+            {
+                Driver* player = raceState->playerDriver;
+                driver->traction = 0;
+                driver->field53_0x94 = 0;
+                if (driver == player && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                {
+                    m4aMPlayStop(driver_getPlayer(_080ECBA8[driver->character & 7]));
+                    driver->field121_0x19a &= ~3;
+                }
+            }
+            sub_8039828(driver);
+        }
+        break;
+
+    case DRIVER_STATE_LAKITU:
+    case DRIVER_STATE_OOB:
+        driver->velocityX = 0;
+        driver->velocityY = 0;
+        if (driver->statusFlag & DRIVER_STATUS_UNKNOWN)
+        {
+            driver->actor.posZ = 0x70000;
+        }
+        if (driver->actor.posZ >= 0x70000)
+        {
+            driver->driverState = DRIVER_STATE_6;
+        }
+        break;
+
+    case DRIVER_STATE_DROWNING:
+        if (driver->miniturboTimer != 0)
+        {
+            driver->miniturboTimer--;
+            if (driver->miniturboTimer <= 0x77)
+            {
+                if (driver->miniturboTimer == 0x3C)
+                {
+                    driver->statusFlag |= DRIVER_STATUS_OFF_GROUND;
+                    driver->field62_0xa4 |= 0x400;
+                }
+                sub_8039828(driver);
+                if (driver->currentTileBehavior == 0x24)
+                {
+                    driver->statusFlag &= ~DRIVER_STATUS_OFF_GROUND;
+                    sub_80399A4(driver, raceState);
+                }
+                else if (driver->currentTileBehavior != 0x22 && (s8)driver->currentTileBehavior >= 0)
+                {
+                    if (driver == raceState->playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                    {
+                        m4aMPlayStop(driver_getPlayer(0xA1));
+                        driver->field121_0x19a &= ~3;
+                        driver->field121_0x19a &= ~0x20;
+                    }
+                    driver->kartFlags |= 0x10;
+                    driver->field62_0xa4 |= 0x200;
+                    driver->statusFlag &= ~DRIVER_STATUS_OFF_GROUND;
+                    driver->velocity = (u16)driver->velocity | 0x01000000;
+                    sub_8039904(driver, 0x3E00);
+                    driver->activeState = 1;
+                    driver->driverState = DRIVER_STATE_BOUNCE;
+                    driver->statusFlag |= DRIVER_STATUS_WALLHIT;
+                }
+            }
+        }
+        else
+        {
+            driver->statusFlag &= ~DRIVER_STATUS_OFF_GROUND;
+            sub_80399A4(driver, raceState);
+        }
+        break;
+
+    case DRIVER_STATE_6:
+        sub_8039894(driver);
+        if (driver->actor.posX / 0x10000 != driver->respawnX)
+        {
+            s16 diff = (driver->actor.posX / 0x10000) - driver->respawnX;
+            if (driver->actor.posX < 0)
+            {
+                driver->actor.posX += 0x30000;
+            }
+            else if (math_abs(diff) <= 3)
+            {
+                driver->actor.posX = driver->respawnX * 0x10000;
+            }
+            else if (diff < 0)
+            {
+                driver->actor.posX += 0x30000;
+            }
+            else
+            {
+                driver->actor.posX -= 0x30000;
+            }
+        }
+        else
+        {
+            s16 diff = (driver->actor.posY / 0x10000) - driver->respawnY;
+            if (driver->actor.posY < 0)
+            {
+                driver->actor.posY += 0x30000;
+                driver_call803B98C(driver);
+            }
+            else if (math_abs(diff) <= 3)
+            {
+                driver->actor.posY = driver->respawnY * 0x10000;
+                driver->field62_0xa4 |= 0x40;
+                driver->driverState = DRIVER_STATE_7;
+                driver->field32_0x74 &= ~0x2000;
+                driver->actor.flags |= 1;
+                driver->actor.flags |= 2;
+            }
+            else
+            {
+                if (diff < 0)
+                {
+                    driver->actor.posY += 0x30000;
+                }
+                else
+                {
+                    driver->actor.posY -= 0x30000;
+                }
+                driver_call803B98C(driver);
+            }
+        }
+        break;
+
+    case DRIVER_STATE_7:
+        if (sub_8039894(driver) != 0)
+        {
+            if (driver->actor.posZ - 0x8000 > 0)
+            {
+                driver->actor.posZ -= 0x8000;
+            }
+            else
+            {
+                driver->actor.posZ = 0;
+                driver->driverState = DRIVER_STATE_NORMAL;
+                driver->activeState = 0;
+                driver->field32_0x74 |= 1;
+                sub_80433AC(driver, raceState);
+            }
+        }
+        break;
+
+    case DRIVER_STATE_BOOST:
+        sub_8040C3C(driver);
+        break;
+
+    case DRIVER_STATE_9:
+        if (driver->miniturboTimer != 0)
+        {
+            driver->miniturboTimer--;
+        }
+        else
+        {
+            driver->actor.posZ = 0x300000;
+            driver->driverState = DRIVER_STATE_6;
+        }
+        break;
+
+    default:
+        driver->velocity = 0;
+        driver->acceleration = 0;
+        driver->steerDir = 0;
+        driver->rotationState = ROT_STATE_NORMAL;
+        driver->driftAngle = 0;
+        driver->renderDriftAngle = 0;
+        driver->velocityX = 0;
+        driver->velocityY = 0;
+        driver->statusFlag |= DRIVER_STATUS_BRAKING;
+        break;
+    }
+}
+
+void sub_803A9AC(Driver *driver)
+{
+    SceneState *sceneState = &gSceneState;
+    RaceState *raceState = &sceneState->raceState;
+
+    if (driver->kartFlags & KART_FLAG_WOBBLE)
+    {
+        driver->rotationState = 13;
+        driver->activeState = DRIVER_STATE_10;
+        driver->steerDir = 0;
+    }
+    else if (driver->kartFlags & KART_FLAG_800)
+    {
+        driver->rotationState = (driver->renderDriftAngle < 0) ? 7 : 8;
+        driver->driftAngle = 0;
+        driver->kartFlags &= ~(KART_FLAG_800 | KART_FLAG_REQ_SPINOUT);
+        driver->steerDir = 0;
+        driver->field73_0xb8 = 0x3C;
+    }
+    else if (driver->kartFlags & KART_FLAG_REQ_SPINOUT)
+    {
+        if (driver->velocity > 0x03800000)
+            driver->velocity = 0x03800000;
+
+        driver->activeState = DRIVER_STATE_NORMAL;
+        driver->field80_0xc8 = 0x3C;
+        driver->rotationState = (driver->renderDriftAngle < 0) ? ROT_STATE_SPINOUT_R : ROT_STATE_SPINOUT_L;
+        driver->driftAngle = 0;
+        driver->steerDir = 0;
+        driver->field73_0xb8 = 0x3C;
+        driver->kartFlags &= ~(KART_FLAG_800 | KART_FLAG_REQ_SPINOUT);
+    }
+    else if (driver->field70_0xb2 & 0x8000)
+    {
+        if (_080EC280[driver->rotationState] == 0)
+        {
+            driver->boostTimer = 0x32;
+            driver->rotationState = ROT_STATE_RECOVER;
+            driver->driftAngle = 0;
+            driver->field70_0xb2 &= ~0x8000;
+
+            if (driver->field68_0xb0 != 3 && driver == sceneState->raceState.playerDriver){
+                s16 scale = driver->actor.drawScale;
+                sub_805BD34(driver->actor.positionS16.x, driver->actor.positionS16.y, (s16)(scale - 1));
+            }
+            if (raceState->playerDriver == driver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+            {
+                m4aSongNumStart(_080ECC48[driver->character & 7][(driver->field14_0x58 & 0x10) ? 0 : 1]);
+                m4aSongNumStart(0x7D);
+            }
+
+            driver->kartFlags |= KART_FLAG_BOOSTPADING;
+            driver->activeState = DRIVER_STATE_BOOST;
+
+            if (driver->kartFlags & KART_FLAG_SKIDDING)
+            {
+                driver->kartFlags &= ~(KART_FLAG_SKIDDING | KART_FLAG_LEAN2);
+
+                if (driver == gSceneState.raceState.playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                    m4aSongNumStop(0xA3);
+            }
+        }
+    }
+    else if (driver->field70_0xb2 & 0x2000)
+    {
+        driver->kartFlags |= KART_FLAG_2;
+        driver->field70_0xb2 &= ~0x2000;
+        driver->activeState = DRIVER_STATE_9;
+    }
+    else if (driver->field70_0xb2 & 1)
+    {
+        driver->field70_0xb2 = 0;
+        driver->boostTimer = 0x18;
+        sub_804349C(driver, raceState);
+
+        if (driver == sceneState->raceState.playerDriver){
+            s16 scale = driver->actor.drawScale;
+            sub_805BD34(driver->actor.positionS16.x, driver->actor.positionS16.y, (s16)(scale - 1));
+        }
+        if (raceState->playerDriver == driver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+        {
+            m4aSongNumStart(_080ECC48[driver->character & 7][(driver->field14_0x58 & 0x10) ? 0 : 1]);
+            m4aSongNumStart(0x7D);
+        }
+
+        driver->kartFlags |= KART_FLAG_BOOSTPADING;
+        driver->activeState = DRIVER_STATE_BOOST;
+
+        if (driver->kartFlags & KART_FLAG_SKIDDING)
+        {
+            driver->kartFlags &= ~(KART_FLAG_SKIDDING | KART_FLAG_LEAN2);
+
+            if (driver == gSceneState.raceState.playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                m4aSongNumStop(0xA3);
+        }
+    }
+    else if (driver->field70_0xb2 & 0x4000)
+    {
+        driver->field70_0xb2 &= ~0x4000;
+        driver->velocityZ = 0x1E0;
+        driver->actor.posZ = 0x100;
+        driver->rotationState = 12;
+
+        if (driver->inputFlags & INPUT_FLG_LEFT)
+        {
+            driver->kartFlags = KART_FLAG_AIRBORNE | KART_FLAG_2000;
+        }
+        else if (driver->inputFlags & INPUT_FLG_RIGHT)
+        {
+            driver->kartFlags = KART_FLAG_AIRBORNE;
+        }
+        else if (sceneState->field10 & 1)
+        {
+            driver->kartFlags = KART_FLAG_AIRBORNE | KART_FLAG_2000;
+        }
+        else
+        {
+            driver->kartFlags = KART_FLAG_AIRBORNE;
+        }
+
+        driver->activeState = DRIVER_STATE_BOUNCE;
+        driver->driverState = DRIVER_STATE_BOUNCE;
+        driver->statusFlag |= DRIVER_STATUS_WALLHIT;
+
+        if (driver == raceState->playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+            m4aSongNumStart(0x17D);
+    }
+    else if (driver->field70_0xb2 & 0x80)
+    {
+        driver->field70_0xb2 &= ~0x80;
+
+        if (driver->velocity < 0x01000000)
+            driver->velocity = 0x01000000;
+
+        driver->velocityZ = 0x100;
+        driver->driverState = DRIVER_STATE_BOUNCE;
+        driver->kartFlags |= KART_FLAG_AIRBORNE;
+        driver->statusFlag |= DRIVER_STATUS_WALLHIT;
+    }
+    else
+    {
+        if (!(driver->statusFlag & DRIVER_STATUS_BACKWARDS))
+        {
+            if ((driver->inputFlags & 0x24) == 4 || (driver->inputFlags & 0x18) == 8)
+                sub_8039AA4(driver);
+            else
+                driver->statusFlag &= ~DRIVER_STATUS_WALLHIT;
+        }
+
+        if (driver->field70_0xb2 & 2)
+        {
+            driver->field70_0xb2 &= ~2;
+
+            if (driver == raceState->playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                m4aSongNumStart(0xA3);
+        }
+    }
+}
 
 void sub_803AD6C(Driver *driver)
 {
@@ -149,7 +997,7 @@ void sub_803AE70(Driver *driver)
             driver->kartFlags &= ~(KART_FLAG_SKIDDING | KART_FLAG_LEAN2);
             driver->field70_0xb2 &= ~2;
 
-            if (driver == gSceneState.raceState.drivers[7] && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+            if (driver == gSceneState.raceState.playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
                 m4aSongNumStop(0xA3);
 
             driver->field121_0x19a &= ~0x10;
@@ -235,28 +1083,6 @@ s32 sub_803B018(Driver *driver, RaceState *raceState, s32 dir)
     return 1;
 }
 
-static inline bool32 driver_isSongPlaying(u16 songId)
-{
-    bool32 isPlaying = 0;
-    const struct MusicPlayer *mplayTable = gMPlayTable;
-    const struct Song *songTable = gSongTable;
-    const struct Song *song = &songTable[songId];
-    struct MusicPlayerInfo *info = mplayTable[song->ms].info;
-
-    if ((info->status & 0xFFFF) != 0 && info->songHeader == song->header)
-        isPlaying = 1;
-
-    return isPlaying;
-}
-
-static inline struct MusicPlayerInfo *driver_getPlayer(u16 songId)
-{
-    const struct MusicPlayer *mplayTable = gMPlayTable;
-    struct Song *songTable = (struct Song *)gSongTable;
-
-    return mplayTable[songTable[songId].ms].info;
-}
-
 s32 sub_803B110(Driver *driver)
 {
     u32 tile = driver->currentTileBehavior;
@@ -298,7 +1124,7 @@ s32 sub_803B110(Driver *driver)
         gSceneState.raceState.fieldBEE |= 1;
 
         vel = driver->velocity;
-        if (driver == gSceneState.raceState.drivers[7] && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+        if (driver == gSceneState.raceState.playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
         {
             s16 pitch = ((math_abs(vel) >> 16) & 0x3FF) - 0x200;
             s32 volume = ((math_abs(vel) >> 20) & 0x3F) + 0xC0;
@@ -397,7 +1223,7 @@ s32 sub_803B2B4(Driver *driver, RaceState *raceState)
                     u16 id = songId;
                     s32 vel = driver->velocity;
 
-                    if (driver == playerRaceState->drivers[7] && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                    if (driver == playerRaceState->playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
                     {
                         s16 pitch = ((math_abs(vel) >> 16) & 0x3FF) - 0x200;
                         s32 volume = ((math_abs(vel) >> 20) & 0x3F) + 0xC0;
@@ -609,7 +1435,7 @@ void sub_803B7B8(Driver *driver, RaceState *raceState)
             {
                 if (!(driver->statusFlag & DRIVER_STATUS_FINISHED))
                 {
-                    if (driver == sceneRaceState->drivers[7])
+                    if (driver == sceneRaceState->playerDriver)
                     {
                         driver->field62_0xa4 |= 0x4000;
                         sub_804F098();
@@ -631,7 +1457,7 @@ void sub_803B7B8(Driver *driver, RaceState *raceState)
             else if (driver->field79_0xc6 + 0x100 == finishLap)
             {
                 driver->statusFlag |= DRIVER_STATUS_ON_FINAL_LAP;
-                if (driver == sceneRaceState->drivers[7])
+                if (driver == sceneRaceState->playerDriver)
                     sub_8030224(0, _080EC790, 0);
                 driver->field62_0xa4 |= 0x80;
                 sub_803DCF0(driver, sceneRaceState);
@@ -642,7 +1468,7 @@ void sub_803B7B8(Driver *driver, RaceState *raceState)
                 if (driver->statusFlag & 0x8000)
                 {
                     driver->field62_0xa4 |= 0x100;
-                    if (driver == sceneRaceState->drivers[7])
+                    if (driver == sceneRaceState->playerDriver)
                         m4aSongNumStart(0x6B);
                     sub_803DCF0(driver, sceneRaceState);
                 }
@@ -1280,7 +2106,7 @@ void DriverUpdate(Driver *driver, RaceState *raceState, u16 inputs)
                 driver->kartFlags &= KART_FLAG_HANDICAP;
                 driver->field14_0x58 &= ~0x8000;
                 driver->activeState = driver->driverState;
-                if (driver == gSceneState.raceState.drivers[7])
+                if (driver == gSceneState.raceState.playerDriver)
                     sub_80523DC(0x10);
                 driver->kartFlags &= ~(KART_FLAG_SKIDDING | KART_FLAG_2);
             }

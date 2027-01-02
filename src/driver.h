@@ -165,7 +165,7 @@ typedef struct Driver {
     s16 surfaceTractionDelta;
     u8 field56_0x9a;
     u8 field57_0x9b;
-    s16 miniturboTimer;
+    u16 miniturboTimer;
     s16 respawnX;
     s16 respawnY;
     u16 field61_0xa2;
