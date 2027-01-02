@@ -141,13 +141,13 @@ void script_executeScript(somepool84_entry_t* a1)
         }
 
         case 0x83:
-            stopSongPlayer(script->arg);
+            SoundStopSongPlayer(script->arg);
             a1->scriptFlags |= 1;
             a1->script = script + 1;
             break;
 
         case 0x84:
-            stopAllSongs();
+            SoundStopAllSongs();
             a1->scriptFlags |= 1;
             a1->script = script + 1;
             break;

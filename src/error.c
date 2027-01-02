@@ -377,7 +377,7 @@ bool32 sub_8016FDC(void)
     if ((gTransitionState.flags & TRNS_FLAG_UPDATE_FRAME) != 0)
         return FALSE;
 
-    stopAllSongs();
+    SoundStopAllSongs();
 
     scene_setMainFunc(error_main);
     dword_3005C50 = 1;

@@ -3,8 +3,8 @@ This is a decompilation of Mario Kart: Super Circuit (US).
 
 ```
 400960 total bytes of code
-39728 bytes of code in src (9.9082%)
-361232 bytes of code in asm (90.0918%)
+43060 bytes of code in src (10.7392%)
+357900 bytes of code in asm (89.2608%)
 ```
 
 It builds the following ROM:

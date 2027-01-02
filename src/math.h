@@ -20,6 +20,17 @@ typedef struct
 
 #define IN_RANGE(x,min,max) ((x >= min) && (x <= max))
 
+#define STEP_TO(value, target, step)                               \
+    do                                                             \
+    {                                                              \
+        if ((value) != (target))                                   \
+        {                                                          \
+            s32 delta = (step);                                    \
+            (value) += ((value) >= (target)) ? -delta : delta;     \
+        }                                                          \
+    } while (0)
+
+
 extern int gSinTable[];
 
 static inline int math_sin(s16 angle)

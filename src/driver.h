@@ -187,7 +187,7 @@ typedef struct Driver {
     u8 gpPos32s;
     u8 field78_0xc5;
     u16 field79_0xc6;
-    u16 field80_0xc8;
+    s16 field80_0xc8;
     u16 field81_0xca;
     s16 boostTimer;
     s16 field83_0xce;

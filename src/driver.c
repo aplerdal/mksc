@@ -2,6 +2,9 @@
 
 #include "mp2000/m4a.h"
 #include "gba/m4a_internal.h"
+#include "sound.h"
+#include "songs.h"
+#include "math.h"
 
 extern s32 sub_802EBC0(s16 dx, s16 dy);
 extern s16 sub_802EC38(s16 dx, s16 dy);
@@ -14,6 +17,7 @@ extern s32 sub_80329B8(RaceState *raceState);
 extern s32 sub_8032AD0(RaceState *raceState, u8 checkpos, s32 arg2);
 extern s32 sub_8032B10(RaceState *raceState, u8 checkpos, s32 arg2);
 extern s32 sub_8032B50(RaceState *raceState, u8 checkpos);
+extern u8 sub_8032C2C(RaceState *raceState);
 extern s32 sub_8032BC8(u8 headerTableIdx);
 extern s32 sub_8032C50(RaceState *raceState, s32 x, s32 y, s32 arg3);
 extern s32 sub_8032CD0(RaceState *raceState);
@@ -24,49 +28,69 @@ extern void sub_8037FD8(Driver *driver, u16 inputs);
 extern void sub_8038200(Driver *driver);
 extern void sub_8038298(Driver *driver);
 extern void sub_8038A08(Driver *driver);
+extern void sub_8039690(Driver *driver, s32 arg1);
+extern void sub_8039828(Driver *driver);
+extern s32 sub_8039894(Driver *driver);
+extern void sub_8039904(Driver *driver, u16 arg1);
+extern void sub_80399A4(Driver *driver, RaceState *raceState);
 extern void sub_8039AA4(Driver *driver);
 extern void sub_8039B38(Driver *driver);
+extern void sub_803A9AC(Driver *driver);
+extern void sub_803AD6C(Driver *driver);
+extern void sub_803AE18(Driver *driver);
 extern void sub_803AE70(Driver *driver);
+extern void sub_803B98C(Driver *driver, RaceState *raceState);
 extern void sub_803D00C(Driver *driver);
 extern void sub_803D214(Driver *driver, s32);
 extern void sub_803D480(Driver *driver);
 extern void sub_803D4E4(Driver *driver, s32);
+extern s32 sub_8038BF4(Driver *driver);
+extern void sub_803DB84(Driver *driver, u8 arg1);
+extern void sub_803DBD0(Driver *driver, u8 arg1);
 extern s32 sub_803DC64(Driver *driver, RaceState *raceState, s32 arg2);
 extern u8 sub_803DCA4(Driver *driver, RaceState *raceState);
 extern void sub_803DCF0(Driver *driver, RaceState *raceState);
 extern void sub_803DD58(Actor *a, Actor *b);
 extern void sub_8040810(Driver *driver, s32 x, s32 y);
+extern void sub_8040A44(Driver *driver);
+extern void sub_8040C3C(Driver *driver);
 extern void sub_8040FEC(Driver *driver);
 extern void sub_8042AE4(Driver *driver);
 extern void sub_80430EC(Driver *driver, RaceState *raceState);
+extern void sub_80433AC(Driver *driver, RaceState *raceState);
 extern void sub_804349C(Driver *driver, RaceState *raceState);
+extern void sub_80434D8(Driver *driver, RaceState *raceState);
 extern void sub_804AF3C(RaceState *raceState, Driver *driver);
+extern u16 sub_804CD28(RaceState *raceState, Driver *driver);
 extern void sub_804F098(void);
 extern void sub_80523DC(s32);
+extern void sub_805B680(s16 x, s16 y, s16 z, s32 arg3);
 extern void sub_805BA58(Driver *driver);
 extern void sub_805BD34(s16 x, s16 y, s16 scale);
-extern u8 sub_8032C2C(RaceState *raceState);
-extern void sub_8039828(Driver *driver);
-extern s32 sub_8039894(Driver *driver);
-extern void sub_8039904(Driver *driver, u16 arg1);
-extern void sub_80399A4(Driver *driver, RaceState *raceState);
-extern void sub_803A9AC(Driver *driver);
-extern void sub_803AD6C(Driver *driver);
-extern void sub_803AE18(Driver *driver);
-extern void sub_803B98C(Driver *driver, RaceState *raceState);
-extern void sub_8040A44(Driver *driver);
-extern void sub_8040C3C(Driver *driver);
-extern void sub_80433AC(Driver *driver, RaceState *raceState);
-extern u16 sub_804CD28(RaceState *raceState, Driver *driver);
-extern void sub_805B680(s16 x, s16 y, s16 z, s32 arg3);
 extern void sub_805BDC4(s16 x, s16 y, s16 scale);
+extern void sub_805BD7C(s16 x, s16 y, s16 scale);
 
+typedef struct
+{
+    s16 field0;
+    s16 field2;
+    s16 field4;
+    s16 field6;
+    s16 field8;
+    s16 fieldA;
+    s16 fieldC;
+    s16 fieldE;
+} UnkEBE28;
+
+
+extern const UnkEBE28 _080EBE28[];
 extern const s32 _080EBF58[8];
 extern const s16 _080EBF78[8][16];
 extern const s16 _080EC078[8][6];
 extern const UnkStruct134 _080EC0D8[8][4];
 extern const s32 _080EC248[8];
-extern const s32 _080EC280[];
+extern const s32 _080EC268[6];
+extern const s32 _080EC280[16];
 extern const u8  _080EC300[][0x148];
 extern const u8  _080EC6D8[];
 extern const u32 _080EC6DC[];
@@ -84,45 +108,16 @@ extern const u16 _080ECC48[8][2];
 extern const u16 _080ECC08[8][2][2];
 
 extern u16 unk_03002C60[];
+
+s32 sub_803B2B4(Driver *driver, RaceState *raceState);
 s16 sub_803BC84(Driver *driver, RaceState *raceState);
 
-static inline bool32 driver_isSongPlaying(u16 songId)
-{
-    bool32 isPlaying = 0;
-    const struct MusicPlayer *mplayTable = gMPlayTable;
-    const struct Song *songTable = gSongTable;
-    const struct Song *song = &songTable[songId];
-    struct MusicPlayerInfo *info = mplayTable[song->ms].info;
-    
-    if ((info->status & 0xFFFF) != 0 && info->songHeader == song->header)
-    isPlaying = 1;
-
-    return isPlaying;
-}
-
-static inline struct MusicPlayerInfo *driver_getPlayer(u16 songId)
-{
-    const struct MusicPlayer *mplayTable = gMPlayTable;
-    struct Song *songTable = (struct Song *)gSongTable;
-
-    return mplayTable[songTable[songId].ms].info;
-}
 struct UnkFieldD8
 {
     u16 unk0:2;
     u16 unk2:11;
     u16 unk13:3;
 };
-
-static inline void driver_playSong(u16 songNum, u16 volume)
-{
-    if (volume != 0)
-    {
-        m4aSongNumStart(songNum);
-        m4aMPlayImmInit(driver_getPlayer(songNum));
-        m4aMPlayVolumeControl(driver_getPlayer(songNum), 1, volume);
-    }
-}
 
 static inline void driver_splash(Driver* driver, RaceState* raceState)
 {
@@ -137,6 +132,657 @@ static inline void driver_call803B98C(Driver* driver)
 {
     SceneState* scene = &gSceneState;
     sub_803B98C(driver, &scene->raceState);
+}
+
+void sub_8038E34(Driver *driver)
+{
+    u8 val54 = driver->field11_0x54;
+
+    if (!(driver->kartFlags & KART_FLAG_SKIDDING))
+    {
+        driver->kartFlags &= ~0x2C;
+    }
+
+    switch (driver->rotationState)
+    {
+    case 9:
+    case 10:
+        if (driver->field11_0x54 != 7)
+            break;
+        /* fallthrough */
+    case ROT_STATE_NORMAL:
+        if ((driver->inputFlags & (INPUT_FLG_ACCEL | INPUT_FLG_BRAKE)) == (INPUT_FLG_ACCEL | INPUT_FLG_BRAKE)
+            && driver->velocity <= 0x1000000
+            && driver->activeState != DRIVER_STATE_DROWNING)
+        {
+            driver->rotationState = ROT_STATE_ABSPIN;
+            break;
+        }
+
+        driver->field80_0xc8 = 0;
+
+        {
+            s32 speed;
+
+            if (gSceneState.raceState.raceCC != 2)
+            {
+                speed = driver->velocity;
+                if (speed < 0x1000000)
+                {
+                    sub_8039690(driver, val54);
+                    break;
+                }
+            }
+            else
+            {
+                speed = driver->velocity + 0x1200000;
+            }
+
+            speed -= driver->field65_0xa8;
+            if (speed >= 0
+                || (speed >= (_080EBE28[val54].field0 << 16)
+                    && (u16)(driver->steerDir + 0x300) > 0x5FF))
+            {
+                driver->rotationState = 1;
+            }
+            else
+            {
+                sub_8039690(driver, val54);
+            }
+        }
+        break;
+
+    case ROT_STATE_RECOVER:
+        sub_8039690(driver, 0);
+        if (driver->driftAngle == 0)
+        {
+            driver->rotationState = ROT_STATE_NORMAL;
+        }
+        else if (driver->driftAngle >= 0x4000 || driver->driftAngle < -0x4000)
+        {
+            driver->rotationState = ROT_STATE_WALL_BOUNCE;
+            driver->activeState = DRIVER_STATE_WALL_BOUNCE;
+        }
+        break;
+
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+        if ((driver->inputFlags & (INPUT_FLG_ACCEL | INPUT_FLG_BRAKE)) == (INPUT_FLG_ACCEL | INPUT_FLG_BRAKE)
+            && driver->velocity <= 0x1000000
+            && driver->activeState != DRIVER_STATE_DROWNING)
+        {
+            driver->rotationState = ROT_STATE_ABSPIN;
+            break;
+        }
+
+        if (driver->field11_0x54 == 0)
+        {
+            driver->rotationState = ROT_STATE_RECOVER;
+            break;
+        }
+
+        if (driver->velocity < 0x1000000)
+        {
+            driver->rotationState = ROT_STATE_RECOVER;
+            break;
+        }
+
+        if (((driver->inputFlags & INPUT_FLG_ACCEL)
+             || ((driver->inputFlags & INPUT_FLG_HOP) && driver->velocity >= 0x1C00000))
+            && (driver->inputFlags & (INPUT_FLG_LEFT | INPUT_FLG_RIGHT)))
+        {
+            s16 newDrift;
+
+            if (driver->inputFlags & INPUT_FLG_LEFT)
+            {
+                sub_803DB84(driver, val54);
+                if (driver->driftAngle >= 0)
+                {
+                    driver->field80_0xc8 -= _080EBE28[val54].field2;
+                    if (driver->field80_0xc8 < -0x7A00)
+                    {
+                        driver->rotationState = 8;
+                        driver->miniturboTimer = 0;
+                        driver->steerDir = 0;
+                        driver->kartFlags &= ~KART_FLAG_MT_READY;
+                        driver->field73_0xb8 = 1;
+                    }
+                    newDrift = driver->driftAngle + _080EBE28[val54].field6;
+                }
+                else
+                {
+                    driver->field80_0xc8 += _080EBE28[val54].field2 + 0xE0;
+                    newDrift = driver->driftAngle + _080EBE28[val54].fieldA;
+                }
+            }
+            else
+            {
+                sub_803DBD0(driver, val54);
+                if (driver->driftAngle < 0)
+                {
+                    driver->field80_0xc8 += _080EBE28[val54].field2;
+                    if (driver->field80_0xc8 >= 0x7A00)
+                    {
+                        driver->rotationState = 7;
+                        driver->steerDir = 0;
+                        driver->miniturboTimer = 0;
+                        driver->kartFlags &= ~KART_FLAG_MT_READY;
+                        driver->field73_0xb8 = 1;
+                    }
+                    newDrift = driver->driftAngle - _080EBE28[val54].field6;
+                }
+                else
+                {
+                    driver->field80_0xc8 -= _080EBE28[val54].field2 + 0xE0;
+                    newDrift = driver->driftAngle - _080EBE28[val54].fieldA;
+                }
+            }
+
+            if (newDrift < 0)
+            {
+                driver->driftAngle = (-newDrift >= _080EBE28[val54].field4)
+                    ? -_080EBE28[val54].field4
+                    : newDrift;
+            }
+            else
+            {
+                driver->driftAngle = (_080EBE28[val54].field4 <= newDrift)
+                    ? _080EBE28[val54].field4
+                    : newDrift;
+            }
+        }
+        else
+        {
+            STEP_TO(driver->field80_0xc8, 0, _080EBE28[val54].field2 + 0xE0);
+            sub_8039690(driver, val54);
+        }
+        break;
+
+    case 7:
+        driver->kartFlags |= 8;
+        if (sub_8038BF4(driver))
+            break;
+        if (driver->kartFlags & KART_FLAG_2)
+        {
+            driver->rotationState = ROT_STATE_RECOVER;
+            break;
+        }
+        if (driver->velocity >= 0x1800000)
+        {
+            driver->renderDriftAngle -= 0x480;
+        }
+        else if ((u16)driver->renderDriftAngle >= 0x480)
+        {
+            driver->renderDriftAngle -= 0x480;
+        }
+        else
+        {
+            driver->renderDriftAngle -= 0x480;
+            driver->rotationState = ROT_STATE_RECOVER;
+        }
+        break;
+
+    case 8:
+        driver->kartFlags |= 8;
+        if (sub_8038BF4(driver))
+            break;
+        if (driver->kartFlags & KART_FLAG_2)
+        {
+            driver->rotationState = ROT_STATE_RECOVER;
+            break;
+        }
+        if (driver->velocity >= 0x1800000)
+        {
+            driver->renderDriftAngle += 0x480;
+        }
+        else if ((u16)driver->renderDriftAngle <= 0xFB80)
+        {
+            driver->renderDriftAngle += 0x480;
+        }
+        else
+        {
+            driver->renderDriftAngle += 0x480;
+            driver->rotationState = ROT_STATE_RECOVER;
+        }
+        break;
+
+    case ROT_STATE_SPINOUT_R:
+        driver->kartFlags |= 8;
+        if (sub_8038BF4(driver))
+            break;
+        if (driver->kartFlags & KART_FLAG_2)
+        {
+            driver->kartFlags |= KART_FLAG_400;
+            driver->rotationState = ROT_STATE_RECOVER;
+            break;
+        }
+        if (driver->field80_0xc8 != 0)
+        {
+            driver->field80_0xc8--;
+            driver->renderDriftAngle -= 0xA00;
+        }
+        else if (driver->velocity >= 0x3000000)
+        {
+            driver->renderDriftAngle -= 0xA00;
+        }
+        else
+        {
+            driver->renderDriftAngle -= 0xA00;
+            if (driver->renderDriftAngle < 0 && driver->renderDriftAngle >= -0xA00)
+            {
+                driver->kartFlags |= KART_FLAG_400;
+                driver->rotationState = ROT_STATE_RECOVER;
+            }
+        }
+        break;
+
+    case ROT_STATE_SPINOUT_L:
+        driver->kartFlags |= 8;
+        if (sub_8038BF4(driver))
+            break;
+        if (driver->kartFlags & KART_FLAG_2)
+        {
+            driver->kartFlags |= KART_FLAG_400;
+            driver->rotationState = ROT_STATE_RECOVER;
+            break;
+        }
+        if (driver->field80_0xc8 != 0)
+        {
+            driver->field80_0xc8--;
+            driver->renderDriftAngle += 0xA00;
+        }
+        else if (driver->velocity >= 0x3000000)
+        {
+            driver->renderDriftAngle += 0xA00;
+        }
+        else
+        {
+            driver->renderDriftAngle += 0xA00;
+            if ((u16)driver->renderDriftAngle < 0xA00)
+            {
+                driver->kartFlags |= KART_FLAG_400;
+                driver->rotationState = ROT_STATE_RECOVER;
+            }
+        }
+        break;
+
+    case ROT_STATE_WALL_BOUNCE:
+        if (driver->inputFlags & INPUT_FLG_ACCEL)
+        {
+            if (driver->velocity < 0x1000000)
+            {
+                driver->driftAngle = 0;
+            }
+            else
+            {
+                if (driver->renderDriftAngle < 0)
+                {
+                    driver->renderDriftAngle += 0x400;
+                    if (driver->renderDriftAngle >= 0)
+                        driver->renderDriftAngle = 0;
+                }
+                else if (driver->renderDriftAngle > 0)
+                {
+                    driver->renderDriftAngle -= 0x400;
+                    if (driver->renderDriftAngle < 0)
+                        driver->renderDriftAngle = 0;
+                }
+
+                if (driver->driftAngle < 0)
+                {
+                    driver->driftAngle += 0x400;
+                    if (driver->driftAngle >= 0)
+                    {
+                        driver->driftAngle = 0;
+                        driver->rotationState = ROT_STATE_RECOVER;
+                        driver->activeState = 0;
+                    }
+                }
+                else if (driver->driftAngle > 0)
+                {
+                    driver->driftAngle -= 0x400;
+                    if (driver->driftAngle < 0)
+                    {
+                        driver->driftAngle = 0;
+                        driver->rotationState = ROT_STATE_RECOVER;
+                        driver->activeState = 0;
+                    }
+                }
+                else
+                {
+                    driver->rotationState = ROT_STATE_RECOVER;
+                    driver->activeState = 0;
+                }
+            }
+        }
+        else if (driver->velocity < 0x100000)
+        {
+            driver->driftAngle = 0;
+            driver->rotationState = ROT_STATE_RECOVER;
+            driver->activeState = 0;
+        }
+        break;
+
+    case 12:
+        if (!(driver->kartFlags & KART_FLAG_AIRBORNE))
+        {
+            driver->rotationState = ROT_STATE_RECOVER;
+            break;
+        }
+        if (driver->kartFlags & KART_FLAG_2000)
+        {
+            if ((u16)driver->renderDriftAngle >= 0x800)
+            {
+                driver->renderDriftAngle += 0x800;
+            }
+            else
+            {
+                driver->renderDriftAngle += 0x800;
+                if (driver->velocityZ < 0)
+                {
+                    driver->renderDriftAngle = 0;
+                    driver->rotationState = ROT_STATE_RECOVER;
+                }
+            }
+        }
+        else
+        {
+            if ((u16)driver->renderDriftAngle >= 0x800)
+            {
+                driver->renderDriftAngle -= 0x800;
+            }
+            else
+            {
+                driver->renderDriftAngle -= 0x800;
+                if (driver->velocityZ < 0)
+                {
+                    driver->renderDriftAngle = 0;
+                    driver->rotationState = ROT_STATE_RECOVER;
+                }
+            }
+        }
+        break;
+
+    case 13:
+        {
+            s32 delta = (driver->field72_0xb6 < 0x1000) ? driver->field72_0xb6 : 0x1000;
+
+            if (driver->kartFlags & KART_FLAG_100)
+                driver->renderDriftAngle += delta;
+            else
+                driver->renderDriftAngle -= delta;
+
+            if (driver->field72_0xb6 >= 0x100)
+            {
+                driver->field72_0xb6 -= 0x40;
+            }
+            else if (driver->renderDriftAngle >= 0)
+            {
+                if (driver->renderDriftAngle < 0x180)
+                {
+                    driver->activeState = 0;
+                    driver->renderDriftAngle = 0;
+                    driver->driftAngle = 0;
+                    driver->rotationState = ROT_STATE_NORMAL;
+                    driver->kartFlags = (driver->kartFlags & 0x40FF) | KART_FLAG_400;
+                }
+                else
+                {
+                    driver->renderDriftAngle -= 0x480;
+                }
+            }
+            else
+            {
+                if (driver->renderDriftAngle > -0x180)
+                {
+                    driver->activeState = 0;
+                    driver->renderDriftAngle = 0;
+                    driver->driftAngle = 0;
+                    driver->rotationState = ROT_STATE_NORMAL;
+                    driver->kartFlags = (driver->kartFlags & 0x40FF) | KART_FLAG_400;
+                }
+                else
+                {
+                    driver->renderDriftAngle += 0x480;
+                }
+            }
+        }
+        break;
+
+    case ROT_STATE_ABSPIN:
+        driver->miniturboTimer = 0;
+        if ((driver->inputFlags & (INPUT_FLG_ACCEL | INPUT_FLG_BRAKE)) != (INPUT_FLG_ACCEL | INPUT_FLG_BRAKE))
+        {
+            driver->rotationState = ROT_STATE_NORMAL;
+            driver->steerDir = 0;
+            break;
+        }
+        if (driver->inputFlags & (INPUT_FLG_LEFT | INPUT_FLG_RIGHT))
+        {
+            driver->field68_0xb0 = 3;
+        }
+        else
+        {
+            driver->steerDir = 0;
+        }
+        sub_8039690(driver, 0);
+        driver->rotationState = ROT_STATE_ABSPIN;
+        break;
+    }
+}
+
+void sub_8039690(Driver *driver, s32 arg1)
+{
+    s16 step;
+    s16 newDrift;
+    s32 keepDrift;
+
+    if (driver->renderDriftAngle != 0)
+    {
+        s16 dec = _080EBE28[arg1].fieldC;
+
+        if (driver->renderDriftAngle > 0)
+        {
+            driver->renderDriftAngle -= dec;
+            if (driver->renderDriftAngle < 0)
+                driver->renderDriftAngle = 0;
+        }
+        else if (driver->renderDriftAngle < 0)
+        {
+            driver->renderDriftAngle += dec;
+            if (driver->renderDriftAngle > 0)
+                driver->renderDriftAngle = 0;
+        }
+    }
+
+    step = _080EBE28[arg1].field8;
+    newDrift = 0;
+    keepDrift = 0;
+
+    if (driver->driftAngle > 0)
+    {
+        newDrift = driver->driftAngle - step;
+        if (newDrift >= 0)
+            keepDrift = 1;
+    }
+    else if (driver->driftAngle < 0)
+    {
+        newDrift = driver->driftAngle + step;
+        if (newDrift <= 0)
+            keepDrift = 1;
+    }
+
+    if (keepDrift)
+    {
+        driver->driftAngle = newDrift;
+    }
+    else
+    {
+        SceneState *sceneState = &gSceneState;
+        RaceState *raceState = &sceneState->raceState;
+
+        if (driver->kartFlags & KART_FLAG_MT_READY)
+        {
+            if (driver->velocity >= driver->field65_0xa8 - 0x800000 && driver->activeState != DRIVER_STATE_BOOST)
+            {
+                if (!(driver->statusFlag & DRIVER_STATUS_WALLHIT))
+                {
+                    if (sceneState->raceState.playerDriver == driver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+                    {
+                        m4aSongNumStart(SONG_140);
+                    }
+
+                    if (driver->field68_0xb0 != 3 && driver == raceState->playerDriver)
+                    {
+                        s16 scale = driver->actor.drawScale;
+                        sub_805BD7C(driver->actor.positionS16.x, driver->actor.positionS16.y, (s16)(scale - 1));
+                    }
+
+                    driver->rotationState = ROT_STATE_RECOVER;
+                    driver->driftAngle = 0;
+                    driver->boostTimer = 0x30;
+                    driver->activeState = DRIVER_STATE_MINITURBO;
+                    driver->kartFlags &= ~KART_FLAG_MT_READY;
+                    {
+                        SceneState *scene = &gSceneState;
+                        sub_80434D8(driver, &scene->raceState);
+                    }
+                }
+            }
+            else if (!(driver->statusFlag & DRIVER_STATUS_WALLHIT))
+            {
+                driver->kartFlags &= ~KART_FLAG_MT_READY;
+            }
+        }
+        else
+        {
+            driver->rotationState = ROT_STATE_NORMAL;
+        }
+    }
+}
+
+void sub_8039828(Driver *driver)
+{
+    SceneState *sceneState = &gSceneState;
+    RaceState *raceState = &sceneState->raceState;
+    u16 x, y;
+    s32 worldX, worldY;
+    u8 checkpos = (driver->checkpos32 == raceState->nrCheckpoints - 1) ? driver->checkpos32 - 1 : driver->checkpos32;
+
+    x = sub_8032AD0(raceState, checkpos, 0);
+    y = sub_8032B10(raceState, checkpos, 0);
+    worldX = (s16)x * 8;
+    worldY = (s16)y * 8;
+
+    driver->field61_0xa2 = sub_803285C(raceState, worldX, worldY, 0);
+    driver->respawnX = worldX;
+    driver->respawnY = worldY;
+}
+
+s32 sub_8039894(Driver *driver)
+{
+    u16 diff = driver->yaw - driver->field61_0xa2;
+    s32 turning = 0;
+
+    if (diff != 0)
+    {
+        if ((s16)diff > 0)
+        {
+            if (diff > 0x1FF)
+                driver->yaw -= 0x140;
+            else
+                driver->yaw = driver->field61_0xa2;
+        }
+        else
+        {
+            if (diff <= 0xFDFF)
+                driver->yaw += 0x140;
+            else
+                driver->yaw = driver->field61_0xa2;
+        }
+        turning = 1;
+    }
+
+    driver->visualHeading = driver->yaw;
+    driver->movementHeading = driver->yaw;
+
+    return !turning;
+}
+
+void sub_8039904(Driver *driver, u16 arg1)
+{
+    s16 speed = driver->velocity / 0x10000;
+
+    driver->velocityZ = math_sin(arg1) * math_abs(speed) / 0x8000;
+    driver->velocity = (driver->velocity & 0xFFFF) | ((math_cos(arg1) * speed / 0x8000) << 16);
+    driver->kartFlags |= KART_FLAG_AIRBORNE;
+}
+
+void sub_80399A4(Driver *driver, RaceState *raceState)
+{
+    Driver *player;
+
+    driver->velocity = 0;
+    driver->acceleration = 0;
+    driver->steerDir = 0;
+    driver->rotationState = ROT_STATE_NORMAL;
+    driver->driftAngle = 0;
+    driver->renderDriftAngle = 0;
+
+    sub_8039828(driver);
+
+    if (!(driver->statusFlag & 0x8000))
+    {
+        driver->actor.posZ = 0x300000;
+    }
+
+    driver->field62_0xa4 |= 0x10;
+    driver->activeState = DRIVER_STATE_LAKITU;
+    driver->driverState = DRIVER_STATE_LAKITU;
+    driver->statusFlag |= DRIVER_STATUS_WALLHIT;
+    player = raceState->playerDriver;
+    driver->traction = 0;
+    driver->field53_0x94 = 0;
+
+    if (driver == player && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+    {
+        m4aMPlayStop(SoundGetPlayer(_080ECBA8[0]));
+        m4aMPlayStop(SoundGetPlayer(SONG_161));
+        driver->field121_0x19a &= ~3;
+        driver->field121_0x19a &= ~0x20;
+    }
+
+    driver->field23_0x68 = 0;
+    driver->field14_0x58 |= 0x10;
+
+    if (driver->statusFlag & DRIVER_STATUS_UNKNOWN)
+    {
+        driver->kartFlags &= ~(KART_FLAG_WOBBLE | KART_FLAG_800);
+    }
+}
+
+void sub_8039AA4(Driver *driver)
+{
+    if (driver->field44_0x86 >= 10)
+    {
+        if (driver->velocity >= (_080EC268[driver->field44_0x86 - 10] << 16))
+        {
+            driver->velocity -= 0x400000;
+        }
+    }
+
+    if (driver == gSceneState.raceState.playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
+    {
+        m4aSongNumStart(SONG_156);
+        driver->field121_0x19a &= ~0x10;
+    }
+
+    driver->velocityZ = 0xE0;
+    driver->driverState = DRIVER_STATE_BOUNCE;
+    driver->kartFlags |= KART_FLAG_AIRBORNE;
+    driver->statusFlag |= DRIVER_STATUS_WALLHIT;
 }
 
 void sub_8039B38(Driver* driver)
@@ -213,7 +859,7 @@ void sub_8039B38(Driver* driver)
                             idx = 0;
                         }
                         songNum = _080ECC08[driver->character & 7][idx][(driver->field14_0x58 & 0x10) ? 0 : 1];
-                        driver_playSong(songNum, vol);
+                        SoundPlaySongVolume(songNum, vol);
                     }
                     driver->velocity = 0;
                     driver->acceleration = 0;
@@ -247,7 +893,7 @@ void sub_8039B38(Driver* driver)
                         {
                             if (raceState->fieldC7C != 0)
                             {
-                                MPlayStart(driver_getPlayer(raceState->fieldC7C), gSongTable[1].header);
+                                MPlayStart(SoundGetPlayer(raceState->fieldC7C), gSongTable[1].header);
                                 raceState->fieldC7C = 0;
                                 raceState->fieldC7E = 0;
                             }
@@ -286,9 +932,9 @@ void sub_8039B38(Driver* driver)
                             driver->field53_0x94 = 0;
                             if (driver == player && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
                             {
-                                m4aMPlayStop(driver_getPlayer(_080ECBA8[0]));
-                                m4aSongNumStart(0x8A);
-                                m4aSongNumStart(0xA1);
+                                m4aMPlayStop(SoundGetPlayer(_080ECBA8[0]));
+                                m4aSongNumStart(SONG_138);
+                                m4aSongNumStart(SONG_161);
                                 driver->field121_0x19a &= ~3;
                                 driver->field121_0x19a |= 0x20;
                             }
@@ -303,7 +949,7 @@ void sub_8039B38(Driver* driver)
                     sub_80399A4(driver, raceState);
                     if (driver == raceState->playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
                     {
-                        m4aSongNumStart(0x8B);
+                        m4aSongNumStart(SONG_139);
                     }
                     driver->field32_0x74 |= 0x2000;
                     sub_803D214(driver, 3);
@@ -327,8 +973,8 @@ void sub_8039B38(Driver* driver)
                         driver->field53_0x94 = 0;
                         if (driver == player && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
                         {
-                            m4aMPlayStop(driver_getPlayer(_080ECBA8[0]));
-                            m4aMPlayStop(driver_getPlayer(0xA1));
+                            m4aMPlayStop(SoundGetPlayer(_080ECBA8[0]));
+                            m4aMPlayStop(SoundGetPlayer(0xA1));
                             driver->field121_0x19a &= ~3;
                             driver->field121_0x19a &= ~0x20;
                         }
@@ -354,17 +1000,17 @@ void sub_8039B38(Driver* driver)
                     {
                         if (raceState->fieldC7C != 0)
                         {
-                            MPlayStart(driver_getPlayer(raceState->fieldC7C), gSongTable[1].header);
+                            MPlayStart(SoundGetPlayer(raceState->fieldC7C), gSongTable[1].header);
                             raceState->fieldC7C = 0;
                             raceState->fieldC7E = 0;
                         }
                         if (driver->activeState == 8)
                         {
-                            m4aSongNumStart(0x9E);
+                            m4aSongNumStart(SONG_158);
                         }
                         else
                         {
-                            m4aSongNumStart(0x9D);
+                            m4aSongNumStart(SONG_157);
                         }
                         driver->field121_0x19a &= ~0x10;
                     }
@@ -408,11 +1054,11 @@ void sub_8039B38(Driver* driver)
                         {
                             if (raceState->fieldC7C != 0)
                             {
-                                MPlayStart(driver_getPlayer(raceState->fieldC7C), gSongTable[1].header);
+                                MPlayStart(SoundGetPlayer(raceState->fieldC7C), gSongTable[1].header);
                                 raceState->fieldC7C = 0;
                                 raceState->fieldC7E = 0;
                             }
-                            m4aSongNumStart(0x9B);
+                            m4aSongNumStart(SONG_155);
                             driver->field121_0x19a &= ~0x10;
                         }
                         sub_8039904(driver, 0xD00);
@@ -429,7 +1075,7 @@ void sub_8039B38(Driver* driver)
                         if (raceState->playerDriver == driver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
                         {
                             m4aSongNumStart(_080ECC48[driver->character & 7][(driver->field14_0x58 & 0x10) ? 0 : 1]);
-                            m4aSongNumStart(0x7D);
+                            m4aSongNumStart(SONG_125);
                         }
                         driver->kartFlags |= KART_FLAG_BOOSTPADING;
                         driver->activeState = 8;
@@ -500,7 +1146,7 @@ void sub_8039B38(Driver* driver)
                         {
                             if (raceState->fieldC7C != 0)
                             {
-                                MPlayStart(driver_getPlayer(raceState->fieldC7C), gSongTable[1].header);
+                                MPlayStart(SoundGetPlayer(raceState->fieldC7C), gSongTable[1].header);
                                 raceState->fieldC7C = 0;
                                 raceState->fieldC7E = 0;
                             }
@@ -569,9 +1215,9 @@ void sub_8039B38(Driver* driver)
             if (!(driver->currentTileBehavior & 0x20) && driver == raceState->playerDriver &&
                 !(driver->statusFlag & DRIVER_STATUS_FINISHED))
             {
-                if ((driver_getPlayer(0x9F)->status & 0xFFFF) == 0)
+                if ((SoundGetPlayer(SONG_159)->status & 0xFFFF) == 0)
                 {
-                    m4aSongNumStart(0x9F);
+                    m4aSongNumStart(SONG_159);
                 }
             }
             driver->driverState = DRIVER_STATE_NORMAL;
@@ -600,7 +1246,7 @@ void sub_8039B38(Driver* driver)
                 driver->field53_0x94 = 0;
                 if (driver == player && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
                 {
-                    m4aMPlayStop(driver_getPlayer(_080ECBA8[driver->character & 7]));
+                    m4aMPlayStop(SoundGetPlayer(_080ECBA8[driver->character & 7]));
                     driver->field121_0x19a &= ~3;
                 }
             }
@@ -643,7 +1289,7 @@ void sub_8039B38(Driver* driver)
                 {
                     if (driver == raceState->playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
                     {
-                        m4aMPlayStop(driver_getPlayer(0xA1));
+                        m4aMPlayStop(SoundGetPlayer(0xA1));
                         driver->field121_0x19a &= ~3;
                         driver->field121_0x19a &= ~0x20;
                     }
@@ -815,7 +1461,7 @@ void sub_803A9AC(Driver *driver)
             if (raceState->playerDriver == driver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
             {
                 m4aSongNumStart(_080ECC48[driver->character & 7][(driver->field14_0x58 & 0x10) ? 0 : 1]);
-                m4aSongNumStart(0x7D);
+                m4aSongNumStart(SONG_125);
             }
 
             driver->kartFlags |= KART_FLAG_BOOSTPADING;
@@ -849,7 +1495,7 @@ void sub_803A9AC(Driver *driver)
         if (raceState->playerDriver == driver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
         {
             m4aSongNumStart(_080ECC48[driver->character & 7][(driver->field14_0x58 & 0x10) ? 0 : 1]);
-            m4aSongNumStart(0x7D);
+            m4aSongNumStart(SONG_125);
         }
 
         driver->kartFlags |= KART_FLAG_BOOSTPADING;
@@ -892,7 +1538,7 @@ void sub_803A9AC(Driver *driver)
         driver->statusFlag |= DRIVER_STATUS_WALLHIT;
 
         if (driver == raceState->playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
-            m4aSongNumStart(0x17D);
+            m4aSongNumStart(SONG_381);
     }
     else if (driver->field70_0xb2 & 0x80)
     {
@@ -921,7 +1567,7 @@ void sub_803A9AC(Driver *driver)
             driver->field70_0xb2 &= ~2;
 
             if (driver == raceState->playerDriver && !(driver->statusFlag & DRIVER_STATUS_FINISHED))
-                m4aSongNumStart(0xA3);
+                m4aSongNumStart(SONG_163);
         }
     }
 }
@@ -1130,10 +1776,10 @@ s32 sub_803B110(Driver *driver)
             s32 volume = ((math_abs(vel) >> 20) & 0x3F) + 0xC0;
             s32 sPitch = pitch;
 
-            m4aSongNumStart(0x7C);
-            m4aMPlayImmInit(driver_getPlayer(0x7C));
-            m4aMPlayVolumeControl(driver_getPlayer(0x7C), 1, volume);
-            m4aMPlayPitchControl(driver_getPlayer(0x7C), 1, sPitch);
+            m4aSongNumStart(SONG_124);
+            m4aMPlayImmInit(SoundGetPlayer(SONG_124));
+            m4aMPlayVolumeControl(SoundGetPlayer(SONG_124), 1, volume);
+            m4aMPlayPitchControl(SoundGetPlayer(SONG_124), 1, sPitch);
         }
 
         if (driver->field24_0x6a != 0)
@@ -1200,25 +1846,25 @@ s32 sub_803B2B4(Driver *driver, RaceState *raceState)
 
                 if (driver->currentTileBehavior == 0x84)
                 {
-                    songId = 0x7C;
+                    songId = SONG_124;
                 }
                 else
                 {
                     switch (trackMat)
                     {
                     case 12:
-                        songId = 0xA9;
+                        songId = SONG_169;
                         break;
                     case 0:
-                        songId = 0xAA;
+                        songId = SONG_170;
                         break;
                     default:
-                        songId = 0xA8;
+                        songId = SONG_168;
                         break;
                     }
                 }
 
-                if (!driver_isSongPlaying(songId))
+                if (!SoundIsSongPlaying(songId))
                 {
                     u16 id = songId;
                     s32 vel = driver->velocity;
@@ -1230,9 +1876,9 @@ s32 sub_803B2B4(Driver *driver, RaceState *raceState)
                         s32 sPitch = pitch;
 
                         m4aSongNumStart(id);
-                        m4aMPlayImmInit(driver_getPlayer(id));
-                        m4aMPlayVolumeControl(driver_getPlayer(id), 1, volume);
-                        m4aMPlayPitchControl(driver_getPlayer(id), 1, sPitch);
+                        m4aMPlayImmInit(SoundGetPlayer(id));
+                        m4aMPlayVolumeControl(SoundGetPlayer(id), 1, volume);
+                        m4aMPlayPitchControl(SoundGetPlayer(id), 1, sPitch);
                     }
                 }
 
@@ -1469,7 +2115,7 @@ void sub_803B7B8(Driver *driver, RaceState *raceState)
                 {
                     driver->field62_0xa4 |= 0x100;
                     if (driver == sceneRaceState->playerDriver)
-                        m4aSongNumStart(0x6B);
+                        m4aSongNumStart(SONG_107);
                     sub_803DCF0(driver, sceneRaceState);
                 }
             }
